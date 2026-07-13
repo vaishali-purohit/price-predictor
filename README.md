@@ -4,17 +4,16 @@ End-to-end machine learning pipeline for house price prediction using the Ames H
 
 ## Tech Stack
 
-- **Python** 3.11.9
+- **Python** 3.13.2
 - **ZenML** — Pipeline orchestration
 - **MLflow** — Experiment tracking and model deployment
 - **scikit-learn** — Linear Regression model and preprocessing
 - **pandas** / **numpy** — Data manipulation
 - **matplotlib** / **seaborn** — Visualization
-- **statsmodels** — Statistical modeling
 
 ## Project Structure
 
-```
+```text
 ├── config.yaml                 # ZenML and model configuration
 ├── requirements.txt            # Python dependencies
 ├── run_pipeline.py             # CLI entry point for training
@@ -42,7 +41,7 @@ End-to-end machine learning pipeline for house price prediction using the Ames H
 
 ### Prerequisites
 
-- Python 3.11.9
+- Python 3.13.2
 - Virtual environment (`.venv` recommended)
 
 ### Installation
@@ -56,16 +55,19 @@ pip install -r requirements.txt
 ### Usage
 
 **Run the training pipeline:**
+
 ```bash
 python run_pipeline.py
 ```
 
 **Deploy and serve the model:**
+
 ```bash
 python run_deployment.py
 ```
 
 **Run sample prediction:**
+
 ```bash
 python sample_predict.py
 ```
