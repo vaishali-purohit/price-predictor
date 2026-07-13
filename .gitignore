@@ -212,6 +212,7 @@ tensorboard/
 kaggle.json
 *.key
 .env.local
+.zen
 
 # ===== IDE / editor =====
 .idea/

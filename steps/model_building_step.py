@@ -12,8 +12,9 @@ from sklearn.preprocessing import OneHotEncoder
 from zenml import ArtifactConfig, step
 from zenml.client import Client
 
-# Get the active experiment tracker from ZenML
+# Get the active experiment tracker from the ZenML stack
 experiment_tracker = Client().active_stack.experiment_tracker
+
 from zenml import Model
 
 model = Model(
