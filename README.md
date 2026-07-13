@@ -2,6 +2,10 @@
 
 End-to-end machine learning pipeline for house price prediction using the Ames Housing dataset. Built with production-grade MLOps practices including experiment tracking, pipeline orchestration, and model deployment.
 
+## Streamlit Dashboard
+<img width="1797" height="918" alt="Screenshot 2026-07-13 at 3 34 47 PM" src="https://github.com/user-attachments/assets/0b13f20f-5436-40e2-943b-0556ca8eaf36" />
+
+
 ## Tech Stack
 
 - **Python** 3.13.2
