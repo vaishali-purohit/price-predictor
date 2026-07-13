@@ -10,6 +10,8 @@ End-to-end machine learning pipeline for house price prediction using the Ames H
 - **scikit-learn** — Linear Regression model and preprocessing
 - **pandas** / **numpy** — Data manipulation
 - **matplotlib** / **seaborn** — Visualization
+- **Streamlit** — Manual testing dashboard for the deployed model
+- **pytest** — Unit tests
 
 ## Project Structure
 
@@ -19,6 +21,7 @@ End-to-end machine learning pipeline for house price prediction using the Ames H
 ├── run_pipeline.py             # CLI entry point for training
 ├── run_deployment.py           # CLI entry point for deployment and serving
 ├── sample_predict.py           # Sample inference client
+├── streamlit_app.py            # Dashboard for manually testing the deployed model
 ├── data/
 │   └── archive.zip             # Ames Housing dataset
 ├── src/                        # Core ML utility modules
@@ -33,6 +36,7 @@ End-to-end machine learning pipeline for house price prediction using the Ames H
 ├── pipelines/                  # ZenML pipeline definitions
 │   ├── training_pipeline.py
 │   └── deployment_pipeline.py
+├── tests/                      # Unit tests (pytest)
 ├── analysis/                   # EDA notebooks and scripts
 └── explanations/               # Design pattern documentation
 ```
@@ -70,6 +74,29 @@ python run_deployment.py
 
 ```bash
 python sample_predict.py
+```
+
+**Test the deployed model with a dashboard:**
+
+Once `run_deployment.py` has deployed the model (check its final output for the actual
+prediction URL — the port isn't always 8000), launch the Streamlit dashboard to send
+requests to it interactively:
+
+```bash
+streamlit run streamlit_app.py
+```
+
+Fill in the house features in the form, set the endpoint URL if it differs from the
+default, and click "Predict price" to see the model's response — this mirrors exactly
+what a real frontend would send to the deployed model.
+
+## Testing
+
+Unit tests cover the core `src/` modules (missing values, feature engineering, outlier
+detection, data splitting, model evaluation, ingestion, A/B testing).
+
+```bash
+pytest tests/
 ```
 
 ## Design Patterns

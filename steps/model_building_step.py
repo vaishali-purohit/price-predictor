@@ -30,8 +30,10 @@ if experiment_tracker is None:
         "--flavor=mlflow`) and add it to the active stack before running this pipeline."
     )
 
+MODEL_NAME = "prices_predictor"
+
 model = Model(
-    name="prices_predictor",
+    name=MODEL_NAME,
     version=None,
     license="Apache 2.0",
     description="Price prediction model for houses.",
@@ -103,6 +105,21 @@ def model_building_step(
         logging.info(f"Building and training the {model_type} model.")
         pipeline.fit(X_train, y_train)
         logging.info("Model training completed.")
+
+        # autolog() only records params/metrics/estimator.html on MLflow 3.x —
+        # it does not write the model itself as a run artifact. Log it
+        # explicitly under MODEL_NAME so mlflow_model_deployer_step's
+        # list_artifacts(run_id, model_name) lookup can find it; otherwise
+        # model_uri stays empty and the deployer silently reuses whatever
+        # was already deployed instead of this newly trained model.
+        # serialization_format must be cloudpickle: skops (the 3.x default)
+        # cannot serialize a fitted ColumnTransformer.
+        mlflow.sklearn.log_model(
+            pipeline,
+            name=MODEL_NAME,
+            input_example=X_train.head(1),
+            serialization_format="cloudpickle",
+        )
 
         # Log the columns the fitted model expects. When there are no
         # categorical columns, ColumnTransformer skips fitting that branch
