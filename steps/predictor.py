@@ -15,7 +15,8 @@ def predictor(
 
     Args:
         service (MLFlowDeploymentService): The deployed MLFlow service for prediction.
-        input_data (str): The input data as a JSON string.
+        input_data (str): The input data as a JSON string (pandas "split" orient:
+            must contain "columns" and "data").
 
     Returns:
         np.ndarray: The model's prediction.
@@ -24,63 +25,13 @@ def predictor(
     # Start the service (should be a NOP if already started)
     service.start(timeout=10)
 
-    # Load the input data from JSON string
+    # Load the input data from JSON string. Use the columns that come with the
+    # payload itself rather than a separately maintained list, so this step
+    # can't silently drift out of sync with whatever produced the data.
     data = json.loads(input_data)
+    df = pd.DataFrame(data["data"], columns=data["columns"])
 
-    # Extract the actual data and expected columns
-    data.pop("columns", None)  # Remove 'columns' if it's present
-    data.pop("index", None)  # Remove 'index' if it's present
-
-    # Define the columns the model expects
-    expected_columns = [
-        "Order",
-        "PID",
-        "MS SubClass",
-        "Lot Frontage",
-        "Lot Area",
-        "Overall Qual",
-        "Overall Cond",
-        "Year Built",
-        "Year Remod/Add",
-        "Mas Vnr Area",
-        "BsmtFin SF 1",
-        "BsmtFin SF 2",
-        "Bsmt Unf SF",
-        "Total Bsmt SF",
-        "1st Flr SF",
-        "2nd Flr SF",
-        "Low Qual Fin SF",
-        "Gr Liv Area",
-        "Bsmt Full Bath",
-        "Bsmt Half Bath",
-        "Full Bath",
-        "Half Bath",
-        "Bedroom AbvGr",
-        "Kitchen AbvGr",
-        "TotRms AbvGrd",
-        "Fireplaces",
-        "Garage Yr Blt",
-        "Garage Cars",
-        "Garage Area",
-        "Wood Deck SF",
-        "Open Porch SF",
-        "Enclosed Porch",
-        "3Ssn Porch",
-        "Screen Porch",
-        "Pool Area",
-        "Misc Val",
-        "Mo Sold",
-        "Yr Sold",
-    ]
-
-    # Convert the data into a DataFrame with the correct columns
-    df = pd.DataFrame(data["data"], columns=expected_columns)
-
-    # Convert DataFrame to JSON list for prediction
-    json_list = json.loads(json.dumps(list(df.T.to_dict().values())))
-    data_array = np.array(json_list)
-
-    # Run the prediction
-    prediction = service.predict(data_array)
+    # MLFlowDeploymentService.predict natively accepts a DataFrame.
+    prediction = service.predict(df)
 
     return prediction
