@@ -137,7 +137,7 @@ class OneHotEncoding(FeatureEngineeringStrategy):
         features (list): The list of categorical features to apply the one-hot encoding to.
         """
         self.features = features
-        self.encoder = OneHotEncoder(sparse=False, drop="first")
+        self.encoder = OneHotEncoder(sparse_output=False, drop="first")
 
     def apply_transformation(self, df: pd.DataFrame) -> pd.DataFrame:
         """

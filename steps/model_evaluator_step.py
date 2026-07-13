@@ -28,18 +28,14 @@ def model_evaluator_step(
     if not isinstance(y_test, pd.Series):
         raise TypeError("y_test must be a pandas Series.")
 
-    logging.info("Applying the same preprocessing to the test data.")
-
-    # Apply the preprocessing and model prediction
-    X_test_processed = trained_model.named_steps["preprocessor"].transform(X_test)
+    logging.info("Evaluating the trained pipeline on the test data.")
 
     # Initialize the evaluator with the regression strategy
     evaluator = ModelEvaluator(strategy=RegressionModelEvaluationStrategy())
 
-    # Perform the evaluation
-    evaluation_metrics = evaluator.evaluate(
-        trained_model.named_steps["model"], X_test_processed, y_test
-    )
+    # trained_model is the full pipeline (preprocessing + model), so it can
+    # predict directly on the raw test features without unpacking its steps.
+    evaluation_metrics = evaluator.evaluate(trained_model, X_test, y_test)
 
     # Ensure that the evaluation metrics are returned as a dictionary
     if not isinstance(evaluation_metrics, dict):

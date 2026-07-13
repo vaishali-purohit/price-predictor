@@ -21,10 +21,12 @@ def outlier_detection_step(df: pd.DataFrame, column_name: str) -> pd.DataFrame:
     if column_name not in df.columns:
         logging.error(f"Column '{column_name}' does not exist in the DataFrame.")
         raise ValueError(f"Column '{column_name}' does not exist in the DataFrame.")
-        # Ensure only numeric columns are passed
-    df_numeric = df.select_dtypes(include=[int, float])
+        # Ensure only numeric columns are passed, excluding identifier columns
+        # (Order/PID carry no predictive signal and would distort z-scores)
+    df_numeric = df.select_dtypes(include=[int, float]).drop(
+        columns=["Order", "PID"], errors="ignore"
+    )
 
     outlier_detector = OutlierDetector(ZScoreOutlierDetection(threshold=3))
-    outliers = outlier_detector.detect_outliers(df_numeric)
     df_cleaned = outlier_detector.handle_outliers(df_numeric, method="remove")
     return df_cleaned

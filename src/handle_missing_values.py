@@ -47,7 +47,13 @@ class DropMissingValuesStrategy(MissingValueHandlingStrategy):
         pd.DataFrame: The DataFrame with missing values dropped.
         """
         logging.info(f"Dropping missing values with axis={self.axis} and thresh={self.thresh}")
-        df_cleaned = df.dropna(axis=self.axis, thresh=self.thresh)
+        # pandas treats an explicit thresh=None differently from omitting thresh
+        # entirely (the latter falls back to how="any"), so only pass thresh
+        # through when a real threshold was given.
+        dropna_kwargs = {"axis": self.axis}
+        if self.thresh is not None:
+            dropna_kwargs["thresh"] = self.thresh
+        df_cleaned = df.dropna(**dropna_kwargs)
         logging.info("Missing values dropped.")
         return df_cleaned
 
@@ -90,7 +96,9 @@ class FillMissingValuesStrategy(MissingValueHandlingStrategy):
             )
         elif self.method == "mode":
             for column in df_cleaned.columns:
-                df_cleaned[column].fillna(df[column].mode().iloc[0], inplace=True)
+                mode_values = df[column].mode()
+                if not mode_values.empty:
+                    df_cleaned[column] = df_cleaned[column].fillna(mode_values.iloc[0])
         elif self.method == "constant":
             df_cleaned = df_cleaned.fillna(self.fill_value)
         else:
