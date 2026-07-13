@@ -3,19 +3,32 @@ from typing import Annotated
 
 import mlflow
 import pandas as pd
-from sklearn.base import RegressorMixin
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
-from zenml import ArtifactConfig, step
+from zenml import ArtifactConfig, Model, step
 from zenml.client import Client
+
+# Regressors available to model_building_step, keyed by the `model_type`
+# argument. Used both for normal training and for building an A/B testing
+# challenger that differs from the champion.
+REGRESSOR_FACTORIES = {
+    "linear_regression": lambda: LinearRegression(),
+    "ridge": lambda: Ridge(),
+    "random_forest": lambda: RandomForestRegressor(n_estimators=100, random_state=42),
+}
 
 # Get the active experiment tracker from the ZenML stack
 experiment_tracker = Client().active_stack.experiment_tracker
-
-from zenml import Model
+if experiment_tracker is None:
+    raise RuntimeError(
+        "No experiment tracker is registered on the active ZenML stack. "
+        "Register one (e.g. `zenml experiment-tracker register mlflow_tracker "
+        "--flavor=mlflow`) and add it to the active stack before running this pipeline."
+    )
 
 model = Model(
     name="prices_predictor",
@@ -27,23 +40,31 @@ model = Model(
 
 @step(enable_cache=False, experiment_tracker=experiment_tracker.name, model=model)
 def model_building_step(
-    X_train: pd.DataFrame, y_train: pd.Series
+    X_train: pd.DataFrame, y_train: pd.Series, model_type: str = "linear_regression"
 ) -> Annotated[Pipeline, ArtifactConfig(name="sklearn_pipeline", is_model_artifact=True)]:
     """
-    Builds and trains a Linear Regression model using scikit-learn wrapped in a pipeline.
+    Builds and trains a regression model using scikit-learn wrapped in a pipeline.
 
     Parameters:
     X_train (pd.DataFrame): The training data features.
     y_train (pd.Series): The training data labels/target.
+    model_type (str): Which regressor to train — one of "linear_regression"
+        (default), "ridge", or "random_forest". Used to build an A/B testing
+        challenger that differs from the champion algorithm.
 
     Returns:
-    Pipeline: The trained scikit-learn pipeline including preprocessing and the Linear Regression model.
+    Pipeline: The trained scikit-learn pipeline including preprocessing and the model.
     """
     # Ensure the inputs are of the correct type
     if not isinstance(X_train, pd.DataFrame):
         raise TypeError("X_train must be a pandas DataFrame.")
     if not isinstance(y_train, pd.Series):
         raise TypeError("y_train must be a pandas Series.")
+    if model_type not in REGRESSOR_FACTORIES:
+        raise ValueError(
+            f"Unsupported model_type: {model_type!r}. "
+            f"Choose one of {list(REGRESSOR_FACTORIES)}."
+        )
 
     # Identify categorical and numerical columns
     categorical_cols = X_train.select_dtypes(include=["object", "category"]).columns
@@ -70,36 +91,32 @@ def model_building_step(
     )
 
     # Define the model training pipeline
-    pipeline = Pipeline(steps=[("preprocessor", preprocessor), ("model", LinearRegression())])
+    regressor = REGRESSOR_FACTORIES[model_type]()
+    pipeline = Pipeline(steps=[("preprocessor", preprocessor), ("model", regressor)])
 
-    # Start an MLflow run to log the model training process
-    if not mlflow.active_run():
-        mlflow.start_run()  # Start a new MLflow run if there isn't one active
-
+    # ZenML's mlflow experiment tracker manages the run lifecycle for this step
+    # (via the `experiment_tracker=` argument on @step), so we only need to
+    # enable autologging here rather than starting/ending our own run.
     try:
-        # Enable autologging for scikit-learn to automatically capture model metrics, parameters, and artifacts
         mlflow.sklearn.autolog()
 
-        logging.info("Building and training the Linear Regression model.")
+        logging.info(f"Building and training the {model_type} model.")
         pipeline.fit(X_train, y_train)
         logging.info("Model training completed.")
 
-        # Log the columns that the model expects
-        onehot_encoder = (
-            pipeline.named_steps["preprocessor"].transformers_[1][1].named_steps["onehot"]
-        )
-        onehot_encoder.fit(X_train[categorical_cols])
-        expected_columns = numerical_cols.tolist() + list(
-            onehot_encoder.get_feature_names_out(categorical_cols)
-        )
+        # Log the columns the fitted model expects. When there are no
+        # categorical columns, ColumnTransformer skips fitting that branch
+        # entirely (0 columns selected), so the encoder must not be queried.
+        expected_columns = numerical_cols.tolist()
+        if len(categorical_cols) > 0:
+            onehot_encoder = (
+                pipeline.named_steps["preprocessor"].transformers_[1][1].named_steps["onehot"]
+            )
+            expected_columns += list(onehot_encoder.get_feature_names_out(categorical_cols))
         logging.info(f"Model expects the following columns: {expected_columns}")
 
     except Exception as e:
         logging.error(f"Error during model training: {e}")
         raise e
-
-    finally:
-        # End the MLflow run
-        mlflow.end_run()
 
     return pipeline
