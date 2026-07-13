@@ -58,9 +58,10 @@ def run_main(stop_service: bool):
     service = model_deployer.find_model_server(
         pipeline_name="continuous_deployment_pipeline",
         pipeline_step_name="mlflow_model_deployer_step",
+        model_name=model_name,
     )
 
-    if service[0]:
+    if service:
         print(
             f"The MLflow prediction server is running locally as a daemon "
             f"process and accepts inference requests at:\n"
